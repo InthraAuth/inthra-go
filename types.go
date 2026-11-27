@@ -1,0 +1,137 @@
+package inthra
+
+// LoginResponse is returned by successful authentication flows.
+type LoginResponse struct {
+	AccessToken    string `json:"access_token,omitempty"`
+	RefreshToken   string `json:"refresh_token,omitempty"`
+	MFARequired    bool   `json:"mfa_required,omitempty"`
+	ChallengeToken string `json:"challenge_token,omitempty"`
+}
+
+// SignupRequest creates a project end user.
+type SignupRequest struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// SignupResponse is the public representation of a created user.
+type SignupResponse struct {
+	UserID       string `json:"user_id"`
+	Username     string `json:"username"`
+	Email        string `json:"email"`
+	Status       string `json:"status"`
+	CreatedAt    string `json:"created_at"`
+	IsOAuth      bool   `json:"is_oauth"`
+	IsMFAEnabled bool   `json:"is_mfa_enabled"`
+}
+
+// LoginEmailRequest authenticates with email and password.
+type LoginEmailRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// LoginUsernameRequest authenticates with username and password.
+type LoginUsernameRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// EmailOTPRequest sends a one-time sign-in code to an existing verified user.
+type EmailOTPRequest struct {
+	Email string `json:"email"`
+}
+
+// EmailOTPLoginRequest completes passwordless sign-in for an existing user.
+type EmailOTPLoginRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+
+// MFALoginRequest completes an MFA challenge.
+type MFALoginRequest struct {
+	ChallengeToken string `json:"challenge_token"`
+	Code           string `json:"code"`
+}
+
+// VerifyEmailRequest confirms an email address.
+type VerifyEmailRequest struct {
+	Token  string `json:"token"`
+	UserID string `json:"user_id"`
+}
+
+// RefreshRequest rotates a refresh token.
+type RefreshRequest struct {
+	RefreshToken string `json:"refresh_token"`
+}
+
+// MessageResponse is the generic response used by email-sending endpoints.
+type MessageResponse struct {
+	Message string `json:"message"`
+}
+
+// ListUsersQuery controls pagination.
+type ListUsersQuery struct {
+	Limit  int
+	Offset int
+}
+
+// User is a project-scoped end user.
+type User struct {
+	ID           string  `json:"id"`
+	ProjectID    string  `json:"project_id"`
+	Username     string  `json:"username"`
+	Email        string  `json:"email"`
+	Status       string  `json:"status"`
+	CreatedAt    string  `json:"created_at"`
+	BannedAt     *string `json:"banned_at"`
+	BanReason    *string `json:"ban_reason"`
+	IsMFAEnabled bool    `json:"is_mfa_enabled"`
+}
+
+// Session is a revocable end-user session.
+type Session struct {
+	ID         string  `json:"id"`
+	UserID     string  `json:"user_id"`
+	UserAgent  *string `json:"user_agent"`
+	IPAddress  *string `json:"ip_address"`
+	CreatedAt  string  `json:"created_at"`
+	ExpiresAt  string  `json:"expires_at"`
+	LastUsedAt *string `json:"last_used_at"`
+}
+
+// AuthMethodsResponse lists enabled sign-in methods.
+type AuthMethodsResponse struct {
+	Methods []string `json:"methods"`
+}
+
+// OAuthExchangeResponse is returned by the OAuth code exchange.
+type OAuthExchangeResponse struct {
+	AccessToken           string `json:"access_token,omitempty"`
+	RefreshToken          string `json:"refresh_token,omitempty"`
+	MFARequired           bool   `json:"mfa_required,omitempty"`
+	ChallengeToken        string `json:"challenge_token,omitempty"`
+	Linked                bool   `json:"linked,omitempty"`
+	MFAEnrollmentRequired bool   `json:"mfa_enrollment_required,omitempty"`
+	EnrollmentToken       string `json:"enrollment_token,omitempty"`
+}
+
+// OAuthMFAEnrollmentRequest starts required TOTP enrollment after OAuth.
+type OAuthMFAEnrollmentRequest struct {
+	EnrollmentToken string `json:"enrollment_token"`
+	AccountName     string `json:"account_name"`
+}
+
+// OAuthMFAEnrollmentResponse contains TOTP setup details and a verification token.
+type OAuthMFAEnrollmentResponse struct {
+	Secret            string `json:"secret"`
+	OTPAuthURL        string `json:"otpauth_url"`
+	VerificationToken string `json:"verification_token"`
+}
+
+// OAuthMFAVerifyRequest completes required TOTP enrollment.
+type OAuthMFAVerifyRequest struct {
+	VerificationToken string `json:"verification_token"`
+	Code              string `json:"code"`
+}
