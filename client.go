@@ -22,6 +22,8 @@ type Client struct {
 
 	Auth         *AuthService
 	Passwordless *PasswordlessService
+	Recovery     *RecoveryService
+	Email        *EmailService
 	Users        *UsersService
 	Sessions     *SessionsService
 	OAuth        *OAuthService
@@ -37,7 +39,8 @@ func WithBaseURL(baseURL string) Option {
 	}
 }
 
-// WithProjectID sets the project used by the passwordless service.
+// WithProjectID sets the default project for services whose methods accept
+// an optional project ID (passwordless, recovery, email).
 func WithProjectID(projectID string) Option {
 	return func(c *Client) { c.projectID = projectID }
 }
@@ -65,6 +68,8 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	}
 	c.Auth = &AuthService{client: c}
 	c.Passwordless = &PasswordlessService{client: c}
+	c.Recovery = &RecoveryService{client: c}
+	c.Email = &EmailService{client: c}
 	c.Users = &UsersService{client: c}
 	c.Sessions = &SessionsService{client: c}
 	c.OAuth = &OAuthService{client: c}

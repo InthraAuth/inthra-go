@@ -7,7 +7,7 @@ The client covers endpoints that accept a project API key. Dashboard and account
 ## Install
 
 ```bash
-go get github.com/InthraAuth/inthra-go@v0.1.0
+go get github.com/InthraAuth/inthra-go@v0.2.0
 ```
 
 ## Usage
@@ -39,6 +39,36 @@ func main() {
 	}
 	fmt.Println(methods.Methods)
 }
+```
+
+### Password recovery
+
+```go
+// Step 1: your app calls this when a customer asks to reset their password.
+_, err = client.Recovery.RequestReset(ctx, projectID, inthra.ForgotPasswordRequest{
+	Email: "customer@example.com",
+})
+
+// Step 2: your reset page reads the token from the emailed link and calls:
+_, err = client.Recovery.ResetPassword(ctx, projectID, inthra.PasswordResetRequest{
+	Token:       tokenFromLink,
+	NewPassword: newPassword,
+})
+```
+
+### Transactional email
+
+Create the API key with the `email.send` scope in the dashboard. The provider
+and sender come from the project's email configuration.
+
+```go
+// Provider-managed template (e.g. a Resend template ID):
+_, err = client.Email.SendTemplate(ctx, projectID,
+	[]string{"customer@example.com"}, "tpl_welcome", map[string]any{"name": "Ada"})
+
+// Raw content (no template):
+_, err = client.Email.SendRaw(ctx, projectID,
+	[]string{"customer@example.com"}, "Hello", "<b>Hello</b>", "Hello")
 ```
 
 Keep API keys in server-side environments. Never ship them in client applications.

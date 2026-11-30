@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // PasswordlessService exposes passwordless customer access.
@@ -54,4 +55,13 @@ func (c *Client) requiredProjectID() (string, error) {
 		return "", fmt.Errorf("inthra: project ID is required; use WithProjectID")
 	}
 	return c.projectID, nil
+}
+
+// resolveProjectID lets a method take an explicit project ID while still
+// respecting WithProjectID when the argument is omitted.
+func (c *Client) resolveProjectID(projectID string) (string, error) {
+	if strings.TrimSpace(projectID) != "" {
+		return projectID, nil
+	}
+	return c.requiredProjectID()
 }

@@ -135,3 +135,37 @@ type OAuthMFAVerifyRequest struct {
 	VerificationToken string `json:"verification_token"`
 	Code              string `json:"code"`
 }
+
+// ForgotPasswordRequest asks Inthra to email a password reset link.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+// PasswordResetRequest consumes the single-use token from the reset link.
+type PasswordResetRequest struct {
+	Token       string `json:"token"`
+	NewPassword string `json:"new_password"`
+}
+
+// TemplateReference points at a provider-managed template. Inthra never
+// stores templates; the reference and variables are forwarded to the
+// configured provider (for example, a Resend template ID).
+type TemplateReference struct {
+	ID        string         `json:"id"`
+	Variables map[string]any `json:"variables,omitempty"`
+}
+
+// SendEmailRequest sends one transactional email. Exactly one content mode
+// must be set: Template, or Subject with HTML and/or Text.
+type SendEmailRequest struct {
+	To       []string           `json:"to"`
+	Template *TemplateReference `json:"template,omitempty"`
+	Subject  string             `json:"subject,omitempty"`
+	HTML     string             `json:"html,omitempty"`
+	Text     string             `json:"text,omitempty"`
+}
+
+// SendEmailResponse reports the provider's message ID when available.
+type SendEmailResponse struct {
+	MessageID string `json:"message_id"`
+}

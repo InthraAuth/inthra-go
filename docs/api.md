@@ -1,6 +1,6 @@
 # API reference
 
-The SDK exposes four services from `inthra.Client`.
+The SDK exposes seven services from `inthra.Client`.
 
 ## `client.Auth`
 
@@ -26,6 +26,29 @@ Requires `WithProjectID`.
 | `VerifyPasswordlessCode(ctx, email, code)` | Verifies the code, resolves or creates the user, and returns the standard login response. |
 
 If the response has `MFARequired`, call `client.Auth.CompleteMFA`.
+
+## `client.Recovery`
+
+Project ID is optional when the client was created with `WithProjectID`.
+
+| Method | Description |
+| --- | --- |
+| `RequestReset(ctx, projectID, req)` | Emails a single-use reset link. The response never reveals whether the account exists. |
+| `ResetPassword(ctx, projectID, req)` | Consumes the token from the link, sets the new password and revokes all sessions. Does not sign the user in. |
+
+Your frontend owns the reset page: it reads `token` and `project_id` from the
+link and calls `ResetPassword`.
+
+## `client.Email`
+
+Requires an API key created with the `email.send` scope. Templates are managed
+in the provider (for example Resend), not in Inthra.
+
+| Method | Description |
+| --- | --- |
+| `Send(ctx, projectID, req)` | Sends either a provider-managed template or raw subject/content. |
+| `SendTemplate(ctx, projectID, to, templateID, variables)` | Template-mode convenience wrapper. |
+| `SendRaw(ctx, projectID, to, subject, html, text)` | Raw-content convenience wrapper. |
 
 ## `client.Users`
 
