@@ -20,13 +20,14 @@ type Client struct {
 	baseURL   string
 	http      *http.Client
 
-	Auth         *AuthService
-	Passwordless *PasswordlessService
-	Recovery     *RecoveryService
-	Email        *EmailService
-	Users        *UsersService
-	Sessions     *SessionsService
-	OAuth        *OAuthService
+	Auth           *AuthService
+	EmailTemplates *EmailTemplatesService
+	Passwordless   *PasswordlessService
+	Recovery       *RecoveryService
+	Email          *EmailService
+	Users          *UsersService
+	Sessions       *SessionsService
+	OAuth          *OAuthService
 }
 
 // Option configures a Client.
@@ -67,6 +68,7 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 		return nil, fmt.Errorf("inthra: base URL is required")
 	}
 	c.Auth = &AuthService{client: c}
+	c.EmailTemplates = &EmailTemplatesService{client: c}
 	c.Passwordless = &PasswordlessService{client: c}
 	c.Recovery = &RecoveryService{client: c}
 	c.Email = &EmailService{client: c}

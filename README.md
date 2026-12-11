@@ -7,7 +7,7 @@ The client covers endpoints that accept a project API key. Dashboard and account
 ## Install
 
 ```bash
-go get github.com/InthraAuth/inthra-go@v0.2.0
+go get github.com/InthraAuth/inthra-go@v0.3.0
 ```
 
 ## Usage
@@ -69,6 +69,26 @@ _, err = client.Email.SendTemplate(ctx, projectID,
 // Raw content (no template):
 _, err = client.Email.SendRaw(ctx, projectID,
 	[]string{"customer@example.com"}, "Hello", "<b>Hello</b>", "Hello")
+```
+
+### Authentication email templates
+
+Create the API key with the `email.templates` scope in the dashboard to
+manage per-purpose authentication email overrides programmatically. Without
+an override, Inthra sends its built-in email.
+
+```go
+// Provider-managed template (Resend template ID, managed in Resend):
+_, err = client.EmailTemplates.SaveProviderTemplate(ctx, projectID,
+	inthra.PurposePasswordless, "tpl_access_code")
+
+// Custom content with {{variable}} placeholders:
+_, err = client.EmailTemplates.SaveCustom(ctx, projectID,
+	inthra.PurposePasswordless, "Your code is {{code}}",
+	"<p>Your code is <strong>{{code}}</strong> and expires in {{expires_in_minutes}} minutes.</p>", "")
+
+// Back to the built-in email:
+err = client.EmailTemplates.Delete(ctx, projectID, inthra.PurposePasswordless)
 ```
 
 Keep API keys in server-side environments. Never ship them in client applications.

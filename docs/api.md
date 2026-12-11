@@ -50,6 +50,22 @@ in the provider (for example Resend), not in Inthra.
 | `SendTemplate(ctx, projectID, to, templateID, variables)` | Template-mode convenience wrapper. |
 | `SendRaw(ctx, projectID, to, subject, html, text)` | Raw-content convenience wrapper. |
 
+## `client.EmailTemplates`
+
+Requires an API key created with the `email.templates` scope (or a dashboard
+account session with `project.write`). Manages per-purpose authentication
+email overrides: `passwordless`, `email_otp`, `email_verification`,
+`password_reset`. Provider-managed templates are referenced by ID only and
+managed in the provider (for example Resend); Inthra never stores them.
+
+| Method | Description |
+| --- | --- |
+| `List(ctx, projectID)` | Lists effective template configuration for every purpose. |
+| `Save(ctx, projectID, purpose, req)` | Saves one override (`ModeDefault` removes it). |
+| `SaveProviderTemplate(ctx, projectID, purpose, templateID)` | Provider-mode convenience wrapper (Resend only). |
+| `SaveCustom(ctx, projectID, purpose, subject, html, text)` | Custom-content convenience wrapper. |
+| `Delete(ctx, projectID, purpose)` | Resets one purpose to the built-in default. |
+
 ## `client.Users`
 
 | Method | Description |

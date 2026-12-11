@@ -169,3 +169,63 @@ type SendEmailRequest struct {
 type SendEmailResponse struct {
 	MessageID string `json:"message_id"`
 }
+
+// EmailPurpose identifies one authentication email that can be customized
+// per project.
+type EmailPurpose string
+
+const (
+	PurposePasswordless      EmailPurpose = "passwordless"
+	PurposeEmailOTP          EmailPurpose = "email_otp"
+	PurposeEmailVerification EmailPurpose = "email_verification"
+	PurposePasswordReset     EmailPurpose = "password_reset"
+)
+
+// EmailTemplateMode selects template rendering for one purpose. ModeDefault
+// uses the built-in Inthra content.
+type EmailTemplateMode string
+
+const (
+	ModeDefault  EmailTemplateMode = "default"
+	ModeProvider EmailTemplateMode = "provider"
+	ModeCustom   EmailTemplateMode = "custom"
+)
+
+// EmailTemplateVariable describes one {{variable}} available to a purpose.
+type EmailTemplateVariable struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// EmailTemplate is the effective template configuration for one purpose.
+type EmailTemplate struct {
+	Purpose            EmailPurpose            `json:"purpose"`
+	Mode               EmailTemplateMode       `json:"mode"`
+	ProviderTemplateID string                  `json:"provider_template_id,omitempty"`
+	Subject            string                  `json:"subject,omitempty"`
+	HTML               string                  `json:"html_body,omitempty"`
+	Text               string                  `json:"text_body,omitempty"`
+	HasOverride        bool                    `json:"has_override"`
+	ProviderSupported  bool                    `json:"provider_supported"`
+	Variables          []EmailTemplateVariable `json:"variables"`
+}
+
+// ListEmailTemplatesResponse wraps the per-purpose template list.
+type ListEmailTemplatesResponse struct {
+	Templates []EmailTemplate `json:"templates"`
+}
+
+// EmailTemplateResponse wraps one saved template configuration.
+type EmailTemplateResponse struct {
+	Template EmailTemplate `json:"template"`
+}
+
+// SaveEmailTemplateRequest saves one purpose override. Exactly the fields
+// for the selected mode must be set; ModeDefault removes any override.
+type SaveEmailTemplateRequest struct {
+	Mode               EmailTemplateMode `json:"mode"`
+	ProviderTemplateID string            `json:"provider_template_id,omitempty"`
+	Subject            string            `json:"subject,omitempty"`
+	HTML               string            `json:"html_body,omitempty"`
+	Text               string            `json:"text_body,omitempty"`
+}
