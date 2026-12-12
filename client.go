@@ -18,6 +18,8 @@ type Client struct {
 	apiKey    string
 	projectID string
 	baseURL   string
+	issuer    string
+	jwksURL   string
 	http      *http.Client
 
 	Auth           *AuthService
@@ -28,6 +30,7 @@ type Client struct {
 	Users          *UsersService
 	Sessions       *SessionsService
 	OAuth          *OAuthService
+	Tokens         *TokensService
 }
 
 // Option configures a Client.
@@ -51,6 +54,17 @@ func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *Client) { c.http = httpClient }
 }
 
+// WithIssuer sets the expected access-token issuer. The default is inthra.dev.
+func WithIssuer(issuer string) Option {
+	return func(c *Client) { c.issuer = issuer }
+}
+
+// WithJWKSURL overrides the JWKS URL. By default it is derived from the API
+// base URL: <baseURL>/.well-known/jwks.json.
+func WithJWKSURL(jwksURL string) Option {
+	return func(c *Client) { c.jwksURL = jwksURL }
+}
+
 // New creates a client. The key is a project credential created in the Inthra dashboard.
 func New(apiKey string, opts ...Option) (*Client, error) {
 	if strings.TrimSpace(apiKey) == "" {
@@ -59,6 +73,7 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	c := &Client{
 		apiKey:  apiKey,
 		baseURL: defaultBaseURL,
+		issuer:  "inthra.dev",
 		http:    &http.Client{Timeout: 30 * time.Second},
 	}
 	for _, opt := range opts {
@@ -66,6 +81,12 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	}
 	if c.baseURL == "" {
 		return nil, fmt.Errorf("inthra: base URL is required")
+	}
+	if c.issuer == "" {
+		return nil, fmt.Errorf("inthra: issuer is required")
+	}
+	if c.jwksURL == "" {
+		c.jwksURL = c.baseURL + "/.well-known/jwks.json"
 	}
 	c.Auth = &AuthService{client: c}
 	c.EmailTemplates = &EmailTemplatesService{client: c}
@@ -75,6 +96,7 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	c.Users = &UsersService{client: c}
 	c.Sessions = &SessionsService{client: c}
 	c.OAuth = &OAuthService{client: c}
+	c.Tokens = &TokensService{client: c, jwks: newJWKSCache(c)}
 	return c, nil
 }
 

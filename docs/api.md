@@ -1,6 +1,6 @@
 # API reference
 
-The SDK exposes seven services from `inthra.Client`.
+The SDK exposes eight services from `inthra.Client`.
 
 ## `client.Auth`
 
@@ -95,8 +95,29 @@ managed in the provider (for example Resend); Inthra never stores them.
 | `CompleteRequiredMFAEnrollment(ctx, req)` | Completes enrollment and receives a session. |
 | `AuthorizationURL(projectID, provider, redirectURI)` | Builds the browser redirect URL. |
 
+## `client.Tokens`
+
+Verifies end-user access tokens locally with the published JWKS document.
+`Verify` uses the client's default project (`WithProjectID`).
+
+| Method | Description |
+| --- | --- |
+| `Verify(ctx, token)` | Verifies the token for the default project and returns `*AccessTokenClaims`. |
+| `VerifyForProject(ctx, token, projectID)` | Verifies the token for an explicit project id. |
+
+Checks: `alg` is `RS256`, `typ` is `at+jwt`, `kid` matches a published key,
+`iss` equals the configured issuer, `aud` equals the project id,
+`token_use` is `access`, `exp` is in the future and `iat` is not, with 60
+seconds of clock skew. An unknown `kid` triggers one rate-limited refetch, so
+key rotation needs no configuration. Tokens are capped at 8 KiB.
+
+Options: `WithIssuer` (default `inthra.dev`) and `WithJWKSURL` (default
+`<baseURL>/.well-known/jwks.json`).
+
 ## Errors
 
 Non-success responses return `*inthra.Error` with `Status` and `Message`. Helpers: `IsNotFound`, `IsUnauthorized`, `IsRateLimited`.
+
+Failed token verification returns `*inthra.TokenVerificationError`.
 
 Full HTTP contracts: https://inthra.dev/docs/api/authentication

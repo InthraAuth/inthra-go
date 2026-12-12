@@ -7,7 +7,7 @@ The client covers endpoints that accept a project API key. Dashboard and account
 ## Install
 
 ```bash
-go get github.com/InthraAuth/inthra-go@v0.3.0
+go get github.com/InthraAuth/inthra-go@v0.4.0
 ```
 
 ## Usage
@@ -92,5 +92,48 @@ err = client.EmailTemplates.Delete(ctx, projectID, inthra.PurposePasswordless)
 ```
 
 Keep API keys in server-side environments. Never ship them in client applications.
+
+### Verifying access tokens
+
+End-user access tokens are RS256 JWTs, so your service can verify them locally
+instead of calling Inthra on every request.
+
+```go
+session, err := client.Auth.LoginWithEmail(ctx, projectID, inthra.LoginEmailRequest{
+	Email:    "customer@example.com",
+	Password: password,
+})
+if err != nil {
+	return err
+}
+if session.AccessToken == "" {
+	return errors.New("MFA challenge returned")
+}
+
+claims, err := client.Tokens.Verify(ctx, session.AccessToken)
+if err != nil {
+	var verificationErr *inthra.TokenVerificationError
+	if errors.As(err, &verificationErr) {
+		return err // not a valid Inthra access token
+	}
+	return err
+}
+fmt.Println(claims.Subject, claims.Audience)
+```
+
+`Verify` fetches the JWKS document, caches it for the advertised `max-age`,
+and refetches once when it sees an unknown `kid`. It enforces RS256, `typ` of
+`at+jwt`, `token_use=access`, the configured issuer, the project id as `aud`,
+`exp` and `iat` with a 60 second clock skew, and an 8 KiB size cap. Use
+`VerifyForProject(ctx, token, projectID)` to check a project other than the
+default.
+
+| Option | Description |
+| --- | --- |
+| `WithIssuer(issuer)` | Expected `iss` claim. Defaults to `inthra.dev`. |
+| `WithJWKSURL(url)` | Explicit JWKS URL. Defaults to `<baseURL>/.well-known/jwks.json`. |
+
+Local verification proves the signature and lifetime, not revocation. See
+[Token verification](https://inthra.dev/en/docs/concepts/token-verification).
 
 See [docs/api.md](docs/api.md) for the full service reference.
