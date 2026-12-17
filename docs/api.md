@@ -104,6 +104,7 @@ Verifies end-user access tokens locally with the published JWKS document.
 | --- | --- |
 | `Verify(ctx, token)` | Verifies the token for the default project and returns `*AccessTokenClaims`. |
 | `VerifyForProject(ctx, token, projectID)` | Verifies the token for an explicit project id. |
+| `VerifyAgent(ctx, token, resourceURI)` | Verifies an agent access token for a protected resource and returns `*AgentAccessTokenClaims`. |
 
 Checks: `alg` is `RS256`, `typ` is `at+jwt`, `kid` matches a published key,
 `iss` equals the configured issuer, `aud` equals the project id,
@@ -111,8 +112,14 @@ Checks: `alg` is `RS256`, `typ` is `at+jwt`, `kid` matches a published key,
 seconds of clock skew. An unknown `kid` triggers one rate-limited refetch, so
 key rotation needs no configuration. Tokens are capped at 8 KiB.
 
-Options: `WithIssuer` (default `inthra.dev`) and `WithJWKSURL` (default
+Options: `WithIssuer` (default `inthra.dev`), `WithAgentIssuer` (default: the
+origin of the API base URL) and `WithJWKSURL` (default
 `<baseURL>/.well-known/jwks.json`).
+
+`VerifyAgent` additionally requires `typ=at+jwt`, `token_use=agent_access`,
+exactly one audience equal to `resourceURI`, and the `client_id`, `scope`,
+`grant_id` and `project_id` binding claims. Agent tokens and ordinary user
+access tokens are mutually rejected.
 
 ## Errors
 

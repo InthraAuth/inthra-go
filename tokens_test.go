@@ -356,3 +356,132 @@ func TestVerifyRequiresProjectID(t *testing.T) {
 		t.Fatalf("verify for project: %v", err)
 	}
 }
+
+const agentResource = "https://booking.example.com/mcp"
+
+func agentClaims(issuer string, overrides map[string]any) jwt.MapClaims {
+	now := time.Now()
+	claims := jwt.MapClaims{
+		"iss":        issuer,
+		"sub":        "account-1",
+		"aud":        agentResource,
+		"iat":        now.Add(-time.Minute).Unix(),
+		"exp":        now.Add(5 * time.Minute).Unix(),
+		"jti":        "agent-token-1",
+		"token_use":  "agent_access",
+		"client_id":  "https://client.example.com/meta.json",
+		"scope":      "legal:read legal:write",
+		"grant_id":   "6f9c2f0e-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+		"project_id": "0b1c2d3e-4f50-4617-8899-aabbccddeeff",
+	}
+	for key, value := range overrides {
+		claims[key] = value
+	}
+	return claims
+}
+
+func TestVerifyAgentToken(t *testing.T) {
+	key := testRSAKey(t)
+	fixture := newJWKSFixture(t, publicJWK(&key.PublicKey, "key-1"))
+	client := newTestClient(t, fixture)
+
+	token := signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, nil))
+	claims, err := client.Tokens.VerifyAgent(context.Background(), token, agentResource)
+	if err != nil {
+		t.Fatalf("verify agent: %v", err)
+	}
+	if claims.Subject != "account-1" || claims.Audience != agentResource || claims.TokenUse != "agent_access" {
+		t.Fatalf("unexpected claims: %+v", claims)
+	}
+	if claims.ClientID == "" || claims.GrantID == "" || claims.ProjectID == "" {
+		t.Fatalf("binding claims missing: %+v", claims)
+	}
+	if len(claims.Scopes) != 2 || claims.Scopes[0] != "legal:read" {
+		t.Fatalf("unexpected scopes: %v", claims.Scopes)
+	}
+
+	// An ordinary user access token is not an agent token.
+	userToken := signToken(t, jwt.SigningMethodRS256, key, "key-1", accessClaims(nil))
+	if _, err := client.Tokens.VerifyAgent(context.Background(), userToken, agentResource); err == nil {
+		t.Fatal("ordinary access token accepted as an agent token")
+	}
+	// ...and the agent token is not an ordinary access token.
+	if _, err := client.Tokens.VerifyForProject(context.Background(), token, "project-1"); err == nil {
+		t.Fatal("agent token accepted as a user access token")
+	}
+}
+
+func TestVerifyAgentRejections(t *testing.T) {
+	key := testRSAKey(t)
+	fixture := newJWKSFixture(t, publicJWK(&key.PublicKey, "key-1"))
+	client := newTestClient(t, fixture)
+	ctx := context.Background()
+
+	cases := map[string]struct {
+		token    string
+		resource string
+	}{
+		"wrong resource audience": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, nil)),
+			"https://other.example.com/mcp",
+		},
+		"wrong issuer": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims("https://evil.example.com", nil)),
+			agentResource,
+		},
+		"refresh token use": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, map[string]any{"token_use": "refresh"})),
+			agentResource,
+		},
+		"wrong typ": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "JWT", agentClaims(client.agentIssuer, nil)),
+			agentResource,
+		},
+		"missing client id": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, map[string]any{"client_id": ""})),
+			agentResource,
+		},
+		"missing grant id": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, map[string]any{"grant_id": ""})),
+			agentResource,
+		},
+		"missing scope": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, map[string]any{"scope": ""})),
+			agentResource,
+		},
+		"expired": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, map[string]any{
+				"iat": time.Now().Add(-10 * time.Minute).Unix(),
+				"exp": time.Now().Add(-5 * time.Minute).Unix(),
+			})),
+			agentResource,
+		},
+		"future iat": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, map[string]any{"iat": time.Now().Add(5 * time.Minute).Unix()})),
+			agentResource,
+		},
+		"hs256": {
+			signTokenWithType(t, jwt.SigningMethodHS256, []byte("secret"), "key-1", "at+jwt", agentClaims(client.agentIssuer, nil)),
+			agentResource,
+		},
+		"unsigned": {
+			signTokenWithType(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, "key-1", "at+jwt", agentClaims(client.agentIssuer, nil)),
+			agentResource,
+		},
+		"missing resource parameter": {
+			signTokenWithType(t, jwt.SigningMethodRS256, key, "key-1", "at+jwt", agentClaims(client.agentIssuer, nil)),
+			"",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := client.Tokens.VerifyAgent(ctx, tc.token, tc.resource); err == nil {
+				t.Fatal("expected verification to fail")
+			}
+		})
+	}
+
+	if _, err := client.Tokens.VerifyAgent(ctx, strings.Repeat("a", maxAccessTokenLength+1), agentResource); err == nil {
+		t.Fatal("expected an oversized token to fail")
+	}
+}

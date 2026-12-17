@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -15,12 +16,13 @@ const defaultBaseURL = "https://inthra.dev/api"
 
 // Client is a server-side client for Inthra's public project API.
 type Client struct {
-	apiKey    string
-	projectID string
-	baseURL   string
-	issuer    string
-	jwksURL   string
-	http      *http.Client
+	apiKey      string
+	projectID   string
+	baseURL     string
+	issuer      string
+	agentIssuer string
+	jwksURL     string
+	http        *http.Client
 
 	Auth           *AuthService
 	EmailTemplates *EmailTemplatesService
@@ -65,6 +67,14 @@ func WithJWKSURL(jwksURL string) Option {
 	return func(c *Client) { c.jwksURL = jwksURL }
 }
 
+// WithAgentIssuer sets the authorization-server issuer expected in agent
+// access tokens. The default is the origin of the API base URL, which is
+// https://inthra.dev for the hosted API and http://localhost:8080 in local
+// development.
+func WithAgentIssuer(issuer string) Option {
+	return func(c *Client) { c.agentIssuer = issuer }
+}
+
 // New creates a client. The key is a project credential created in the Inthra dashboard.
 func New(apiKey string, opts ...Option) (*Client, error) {
 	if strings.TrimSpace(apiKey) == "" {
@@ -87,6 +97,13 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	}
 	if c.jwksURL == "" {
 		c.jwksURL = c.baseURL + "/.well-known/jwks.json"
+	}
+	if c.agentIssuer == "" {
+		origin, err := url.Parse(c.baseURL)
+		if err != nil || origin.Scheme == "" || origin.Host == "" {
+			return nil, fmt.Errorf("inthra: base URL is not absolute: %q", c.baseURL)
+		}
+		c.agentIssuer = origin.Scheme + "://" + origin.Host
 	}
 	c.Auth = &AuthService{client: c}
 	c.EmailTemplates = &EmailTemplatesService{client: c}

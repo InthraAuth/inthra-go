@@ -7,7 +7,7 @@ The client covers endpoints that accept a project API key. Dashboard and account
 ## Install
 
 ```bash
-go get github.com/InthraAuth/inthra-go@v0.4.0
+go get github.com/InthraAuth/inthra-go@v0.5.0
 ```
 
 ## Usage
@@ -135,5 +135,32 @@ default.
 
 Local verification proves the signature and lifetime, not revocation. See
 [Token verification](https://inthra.dev/en/docs/concepts/token-verification).
+
+### Verifying agent access tokens
+
+When your service is an OAuth protected resource (an MCP server, for example),
+agents present tokens issued by Inthra's Agent Authorization flow. Verify them
+with the same cached key set:
+
+```go
+claims, err := client.Tokens.VerifyAgent(ctx, accessToken, "https://booking.example.com/mcp")
+if err != nil {
+	var verificationErr *inthra.TokenVerificationError
+	if errors.As(err, &verificationErr) {
+		return err // not a valid agent token for this resource
+	}
+	return err
+}
+fmt.Println(claims.ClientID, claims.Scopes)
+```
+
+`VerifyAgent` enforces `RS256`, `typ=at+jwt`, `token_use=agent_access`, the
+authorization-server issuer, exactly one audience equal to your resource URI,
+`exp`/`iat` with 60 seconds of clock skew, and the binding claims (`client_id`,
+`scope`, `grant_id`, `project_id`). User access tokens fail here and agent
+tokens fail `Verify`/`VerifyForProject`, so the two kinds never cross.
+
+`WithAgentIssuer(issuer)` overrides the expected issuer; the default is the
+origin of the API base URL (`https://inthra.dev` for the hosted API).
 
 See [docs/api.md](docs/api.md) for the full service reference.

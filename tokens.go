@@ -355,3 +355,110 @@ func jwksCacheTTL(header string) time.Duration {
 	}
 	return defaultJWKSCacheTTL
 }
+
+// AgentAccessTokenClaims is the verified payload of an Inthra agent access
+// token issued through the OAuth 2.1 authorization server. The audience is
+// exactly one registered protected resource URI.
+type AgentAccessTokenClaims struct {
+	Issuer    string
+	Subject   string
+	Audience  string
+	ExpiresAt time.Time
+	IssuedAt  time.Time
+	TokenID   string
+	TokenUse  string
+	ClientID  string
+	Scopes    []string
+	GrantID   string
+	ProjectID string
+}
+
+type agentTokenClaims struct {
+	jwt.RegisteredClaims
+	TokenUse  string `json:"token_use"`
+	ClientID  string `json:"client_id"`
+	Scope     string `json:"scope"`
+	GrantID   string `json:"grant_id"`
+	ProjectID string `json:"project_id"`
+}
+
+// VerifyAgent verifies an agent access token for a protected resource URI.
+//
+// It enforces RS256, typ=at+jwt, token_use=agent_access, the configured agent
+// issuer, exactly one audience equal to resourceURI, exp and iat with 60
+// seconds of clock skew, and the resource-bound claims (client_id, scope,
+// grant_id, project_id). Ordinary user access tokens fail here and agent
+// tokens fail VerifyForProject, so the two kinds never cross.
+func (s *TokensService) VerifyAgent(ctx context.Context, token, resourceURI string) (*AgentAccessTokenClaims, error) {
+	if resourceURI == "" {
+		return nil, &TokenVerificationError{Message: "inthra: resource URI is required to verify an agent access token"}
+	}
+	if token == "" {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token is empty"}
+	}
+	if len(token) > maxAccessTokenLength {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token is too large"}
+	}
+
+	parser := jwt.NewParser(
+		jwt.WithValidMethods([]string{"RS256"}),
+		jwt.WithIssuer(s.client.agentIssuer),
+		jwt.WithAudience(resourceURI),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+		jwt.WithLeeway(clockSkew),
+	)
+
+	claims := &agentTokenClaims{}
+	parsed, err := parser.ParseWithClaims(token, claims, func(t *jwt.Token) (any, error) {
+		kid, _ := t.Header["kid"].(string)
+		if kid == "" {
+			return nil, &TokenVerificationError{Message: "inthra: agent access token has no key id"}
+		}
+		return s.jwks.key(ctx, kid)
+	})
+	if err != nil {
+		var verificationErr *TokenVerificationError
+		if errors.As(err, &verificationErr) {
+			return nil, verificationErr
+		}
+		return nil, &TokenVerificationError{Message: fmt.Sprintf("inthra: agent access token verification failed: %v", err)}
+	}
+
+	if parsed.Header["typ"] != "at+jwt" {
+		return nil, &TokenVerificationError{Message: "inthra: unexpected agent access token type"}
+	}
+	if claims.TokenUse != "agent_access" {
+		return nil, &TokenVerificationError{Message: "inthra: not an agent access token"}
+	}
+	if claims.Subject == "" {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token has no subject"}
+	}
+	if claims.ClientID == "" || claims.GrantID == "" || claims.ProjectID == "" {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token is missing its binding claims"}
+	}
+	if len(claims.Audience) != 1 || claims.Audience[0] != resourceURI {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token audience does not match the resource"}
+	}
+	scopes := strings.Fields(claims.Scope)
+	if len(scopes) == 0 {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token has no scope"}
+	}
+	if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+		return nil, &TokenVerificationError{Message: "inthra: agent access token is missing iat/exp"}
+	}
+
+	return &AgentAccessTokenClaims{
+		Issuer:    claims.Issuer,
+		Subject:   claims.Subject,
+		Audience:  claims.Audience[0],
+		ExpiresAt: claims.ExpiresAt.Time,
+		IssuedAt:  claims.IssuedAt.Time,
+		TokenID:   claims.ID,
+		TokenUse:  claims.TokenUse,
+		ClientID:  claims.ClientID,
+		Scopes:    scopes,
+		GrantID:   claims.GrantID,
+		ProjectID: claims.ProjectID,
+	}, nil
+}
